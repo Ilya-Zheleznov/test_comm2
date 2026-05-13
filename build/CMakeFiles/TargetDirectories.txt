@@ -1,3 +1,0 @@
-/home/ilyaz/MyProjects/test_comm2/build/CMakeFiles/test_comm2.dir
-/home/ilyaz/MyProjects/test_comm2/build/CMakeFiles/edit_cache.dir
-/home/ilyaz/MyProjects/test_comm2/build/CMakeFiles/rebuild_cache.dir

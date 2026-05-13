@@ -1,8 +1,0 @@
-[
-{
-  "directory": "/home/ilyaz/MyProjects/test_comm2/build",
-  "command": "/usr/bin/c++ -DCPPHTTPLIB_USE_NON_BLOCKING_GETADDRINFO -I/home/ilyaz/MyProjects/test_comm2/include -isystem /home/ilyaz/.conan2/p/cpp-hcf02b31b84347/p/include -isystem /home/ilyaz/.conan2/p/cpp-hcf02b31b84347/p/include/httplib -m64 -O3 -DNDEBUG -std=gnu++20 -g -O0 -o CMakeFiles/test_comm2.dir/main.cpp.o -c /home/ilyaz/MyProjects/test_comm2/main.cpp",
-  "file": "/home/ilyaz/MyProjects/test_comm2/main.cpp",
-  "output": "CMakeFiles/test_comm2.dir/main.cpp.o"
-}
-]
