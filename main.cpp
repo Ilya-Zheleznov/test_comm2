@@ -1,13 +1,17 @@
-#include <httplib.h>         // cpp-httplib (заголовочный файл)
+#include <array>
+#include <chrono>
 #include <cstdio>
 #include <memory>
 #include <string>
 #include <thread>
-#include <chrono>
+#include <csignal>
+#include <cstdlib>
 #include <sstream>
-#include <array>
 
-// Функция выполнения команды и возврата вывода
+#include <httplib.h>
+
+std::unique_ptr<httplib::Server> srv{};
+
 std::string exec_command(const std::string& cmd) {
     std::array<char, 256> buffer;
     std::string result;
@@ -19,11 +23,19 @@ std::string exec_command(const std::string& cmd) {
     return result;
 }
 
-int main() {
-    httplib::Server srv;
+void signal_handler(int) {
+    if (srv) {
+        srv->stop();
+    }
+}
 
-    // SSE endpoint
-    srv.Get("/stream", [](const httplib::Request&, httplib::Response& res) {
+int main() {
+    std::signal(SIGINT, signal_handler);
+    std::signal(SIGTERM, signal_handler);
+    
+    srv = std::make_unique<httplib::Server>();
+
+    srv->Get("/stream", [](const httplib::Request&, httplib::Response& res) {
         res.set_header("Access-Control-Allow-Origin", "*");
         res.set_header("Content-Type", "text/event-stream");
         res.set_header("Cache-Control", "no-cache");
@@ -36,20 +48,20 @@ int main() {
                     std::istringstream iss(output);
                     std::string line;
                     std::stringstream sse_msg;
-                    // Каждую строку вывода отправляем как отдельное поле data:
                     while (std::getline(iss, line)) {
                         sse_msg << "data: " << line << "\n";
                     }
-                    // Завершаем сообщение пустой строкой
                     sse_msg << "\n";
                     sink.write(sse_msg.str().c_str(), sse_msg.str().size());
                     std::this_thread::sleep_for(std::chrono::seconds(2));
                 }
-                return true; // завершили
+                return true;
             }
         );
     });
 
     std::cout << "Сервер запущен на http://localhost:8080\n";
-    srv.listen("0.0.0.0", 8080);
+    srv->listen("0.0.0.0", 8080);
+
+    return  EXIT_SUCCESS;
 }

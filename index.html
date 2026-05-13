@@ -123,11 +123,7 @@
 </div>
 
 <script>
-    // ===== НАСТРОЙКИ =====
-    // Укажите URL вашего SSE-потока (по умолчанию /top)
-    // const SSE_URL = '/top';       // <- поменяйте, если ваш C++ сервер слушает другой путь
     const SSE_URL = 'http://localhost:8080/stream';
-    // ====================
 
     let eventSource = null;
     const outputPre = document.getElementById('topOutput');
@@ -147,9 +143,6 @@
     }
 
     function appendTopData(message) {
-        // Если сообщение — это сырой вывод top (может быть многострочным)
-        // Просто заменяем содержимое pre новым выводом.
-        // Если хотите накапливать историю — можно добавить, но для top обычно нужен свежий снимок.
         outputPre.textContent = message;
     }
 
@@ -173,11 +166,9 @@
         }
 
         setStatus(false);
-        // Не сбрасываем вывод, чтобы видеть последние данные, но пометим что переподключаемся
         if (outputPre.textContent === 'Ожидание данных от SSE сервера...') {
             outputPre.textContent = '🔄 Переподключение...';
         } else {
-            // добавим разделитель, но не очищаем полностью
             const separator = '\n--- переподключение ---\n';
             outputPre.textContent += separator;
         }
@@ -188,16 +179,13 @@
             eventSource.onopen = () => {
                 console.log('SSE connection opened');
                 setStatus(true);
-                // убираем лишние сообщения об ошибках
             };
 
             eventSource.onmessage = (event) => {
-                // Сервер может отправить данные как в event.data
                 let data = event.data;
                 if (data) {
                     appendTopData(data);
                 } else {
-                    // если пустое сообщение — игнорируем
                 }
             };
 
@@ -205,8 +193,6 @@
                 console.warn('SSE connection error', err);
                 setStatus(false);
                 handleError(err);
-                // EventSource сам попытается переподключиться через несколько секунд,
-                // но мы тоже дадим возможность ручного переподключения
             };
         } catch (e) {
             console.error('Failed to create EventSource', e);
@@ -222,7 +208,6 @@
     // старт
     initEventSource();
 
-    // опционально: при закрытии страницы закрываем соединение
     window.addEventListener('beforeunload', () => {
         if (eventSource) eventSource.close();
     });
