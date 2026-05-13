@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мониторинг top</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            background: #0a0e17;
+            font-family: 'Fira Code', 'Courier New', monospace;
+            padding: 20px;
+            color: #e2e8f0;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: #111827;
+            border-radius: 16px;
+            border: 1px solid #2d3a5e;
+            overflow: hidden;
+            box-shadow: 0 10px 25px -5px rgba(0,0,0,0.5);
+        }
+        .header {
+            background: #1e293b;
+            padding: 16px 20px;
+            border-bottom: 1px solid #334155;
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        h1 {
+            font-size: 1.5rem;
+            font-weight: 500;
+            letter-spacing: -0.3px;
+            color: #a5f3c3;
+        }
+        .status {
+            font-size: 0.8rem;
+            background: #0f172a;
+            padding: 6px 12px;
+            border-radius: 40px;
+            font-family: monospace;
+            border: 1px solid #334155;
+        }
+        .status.connected {
+            color: #4ade80;
+            border-color: #4ade80;
+        }
+        .status.disconnected {
+            color: #f87171;
+            border-color: #f87171;
+        }
+        .output {
+            background: #0f172a;
+            padding: 20px;
+            overflow-x: auto;
+        }
+        pre {
+            margin: 0;
+            font-family: 'Fira Code', 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.5;
+            color: #cbd5e6;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+        .footer {
+            background: #1e293b;
+            padding: 12px 20px;
+            border-top: 1px solid #334155;
+            font-size: 0.75rem;
+            color: #94a3b8;
+            display: flex;
+            justify-content: space-between;
+        }
+        button {
+            background: #2d3a5e;
+            border: none;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-family: monospace;
+            font-size: 0.75rem;
+            transition: 0.2s;
+        }
+        button:hover {
+            background: #4f6a9e;
+        }
+        .error-msg {
+            color: #fda4af;
+            background: #2d1a2e;
+            padding: 8px;
+            border-radius: 8px;
+            margin-top: 10px;
+            font-size: 0.8rem;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>📊 top -b -n 1 (SSE монитор)</h1>
+        <div>
+            <span class="status" id="statusLabel">⚫ отключён</span>
+            <button id="reconnectBtn">⟳ переподключиться</button>
+        </div>
+    </div>
+    <div class="output" id="outputArea">
+        <pre id="topOutput">Ожидание данных от SSE сервера...</pre>
+    </div>
+    <div class="footer">
+        <span>🔁 автообновление при каждом событии от сервера</span>
+        <span>🖥️ C++ SSE endpoint → <span id="endpointUrl">/top</span></span>
+    </div>
+</div>
+
+<script>
+    // ===== НАСТРОЙКИ =====
+    // Укажите URL вашего SSE-потока (по умолчанию /top)
+    // const SSE_URL = '/top';       // <- поменяйте, если ваш C++ сервер слушает другой путь
+    const SSE_URL = 'http://localhost:8080/stream';
+    // ====================
+
+    let eventSource = null;
+    const outputPre = document.getElementById('topOutput');
+    const statusSpan = document.getElementById('statusLabel');
+    const reconnectBtn = document.getElementById('reconnectBtn');
+    const endpointSpan = document.getElementById('endpointUrl');
+    endpointSpan.textContent = SSE_URL;
+
+    function setStatus(connected) {
+        if (connected) {
+            statusSpan.textContent = '✅ подключён (SSE)';
+            statusSpan.className = 'status connected';
+        } else {
+            statusSpan.textContent = '❌ разорвано / ошибка';
+            statusSpan.className = 'status disconnected';
+        }
+    }
+
+    function appendTopData(message) {
+        // Если сообщение — это сырой вывод top (может быть многострочным)
+        // Просто заменяем содержимое pre новым выводом.
+        // Если хотите накапливать историю — можно добавить, но для top обычно нужен свежий снимок.
+        outputPre.textContent = message;
+    }
+
+    function handleError(err) {
+        console.error('SSE error:', err);
+        if (outputPre.textContent.includes('Ожидание данных')) {
+            outputPre.textContent = '⚠️ Не удалось подключиться к SSE серверу.\nУбедитесь, что C++ сервер запущен и SSE endpoint доступен по адресу: ' + SSE_URL;
+        } else {
+            const errorBlock = document.createElement('div');
+            errorBlock.className = 'error-msg';
+            errorBlock.textContent = `⚠️ Ошибка SSE: ${err.type || 'неизвестная'}`;
+            document.querySelector('.output').appendChild(errorBlock);
+            setTimeout(() => errorBlock.remove(), 4000);
+        }
+    }
+
+    function initEventSource() {
+        if (eventSource) {
+            eventSource.close();
+            eventSource = null;
+        }
+
+        setStatus(false);
+        // Не сбрасываем вывод, чтобы видеть последние данные, но пометим что переподключаемся
+        if (outputPre.textContent === 'Ожидание данных от SSE сервера...') {
+            outputPre.textContent = '🔄 Переподключение...';
+        } else {
+            // добавим разделитель, но не очищаем полностью
+            const separator = '\n--- переподключение ---\n';
+            outputPre.textContent += separator;
+        }
+
+        try {
+            eventSource = new EventSource(SSE_URL);
+
+            eventSource.onopen = () => {
+                console.log('SSE connection opened');
+                setStatus(true);
+                // убираем лишние сообщения об ошибках
+            };
+
+            eventSource.onmessage = (event) => {
+                // Сервер может отправить данные как в event.data
+                let data = event.data;
+                if (data) {
+                    appendTopData(data);
+                } else {
+                    // если пустое сообщение — игнорируем
+                }
+            };
+
+            eventSource.onerror = (err) => {
+                console.warn('SSE connection error', err);
+                setStatus(false);
+                handleError(err);
+                // EventSource сам попытается переподключиться через несколько секунд,
+                // но мы тоже дадим возможность ручного переподключения
+            };
+        } catch (e) {
+            console.error('Failed to create EventSource', e);
+            setStatus(false);
+            outputPre.textContent = `❌ Ошибка: не удалось создать EventSource.\n${e.message}`;
+        }
+    }
+
+    reconnectBtn.addEventListener('click', () => {
+        initEventSource();
+    });
+
+    // старт
+    initEventSource();
+
+    // опционально: при закрытии страницы закрываем соединение
+    window.addEventListener('beforeunload', () => {
+        if (eventSource) eventSource.close();
+    });
+</script>
+</body>
+</html>

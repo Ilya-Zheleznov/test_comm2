@@ -1,0 +1,3 @@
+To install conan:
+ - pip install conan
+ - conan profile detect --force

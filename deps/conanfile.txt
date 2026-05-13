@@ -1,0 +1,8 @@
+[requires]
+cpp-httplib/0.39.0
+[generators]
+CMakeDeps
+CMakeToolchain
+[layout]
+cmake_layout
+

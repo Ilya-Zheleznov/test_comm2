@@ -1,0 +1,1 @@
+. "/home/ilyaz/MyProjects/test_comm2/deps/build/Release/generators/conanrunenv-release-x86_64.sh"

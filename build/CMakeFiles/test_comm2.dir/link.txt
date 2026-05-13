@@ -1,0 +1,1 @@
+/usr/bin/c++ -m64 -O3 -DNDEBUG -m64 -static-libstdc++ -Wl,--dependency-file=CMakeFiles/test_comm2.dir/link.d CMakeFiles/test_comm2.dir/main.cpp.o -o test_comm2  -lpthread -lanl
